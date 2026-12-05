@@ -164,6 +164,8 @@
                                 <fileName>Rand.c</fileName>
                                 <fileName>Signature.c</fileName>
                                 <fileName>Sigs.c</fileName>
+                                <fileName>StatefulSignature.c</fileName>
+                                <fileName>StatefulSigs.c</fileName>
                             </fileNames>
                         </source>
                     </sources>
