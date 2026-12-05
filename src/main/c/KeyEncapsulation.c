@@ -94,6 +94,10 @@ JNIEXPORT jobject JNICALL Java_org_openquantumsafe_KeyEncapsulation_get_1KEM_1de
     jfieldID _length_keypair_seed = (*env)->GetFieldID(env, cls, "length_keypair_seed", "J");
     (*env)->SetLongField(env, _nativeKED, _length_keypair_seed, (jlong) kem->length_keypair_seed);
 
+    // long length_encaps_seed;
+    jfieldID _length_encaps_seed = (*env)->GetFieldID(env, cls, "length_encaps_seed", "J");
+    (*env)->SetLongField(env, _nativeKED, _length_encaps_seed, (jlong) kem->length_encaps_seed);
+
     return _nativeKED;
 }
 
@@ -169,17 +173,66 @@ JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_generate_1keypa
 JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_encap_1secret
   (JNIEnv *env, jobject obj, jbyteArray jciphertext, jbyteArray jshared_secret, jbyteArray jpublic_key)
 {
-    // Convert public_key to jbyte array
-    jbyte *public_key = (*env)->GetByteArrayElements(env, jpublic_key, 0);
-    jbyte* ciphertext = (*env)->GetByteArrayElements(env, jciphertext, 0);
-    jbyte* shared_secret = (*env)->GetByteArrayElements(env, jshared_secret, 0);
-
-    // Get pointer to KEM and invoke liboqs encapsulate secret function
+    // Get pointer to KEM
     OQS_KEM *kem = (OQS_KEM *) getHandle(env, obj, "native_kem_handle_");
+
+    // liboqs writes length_ciphertext and length_shared_secret bytes into the
+    // output buffers and reads length_public_key bytes from the public key,
+    // so refuse buffers that are too short
+    if (kem == NULL ||
+        (size_t) (*env)->GetArrayLength(env, jciphertext) < kem->length_ciphertext ||
+        (size_t) (*env)->GetArrayLength(env, jshared_secret) < kem->length_shared_secret ||
+        (size_t) (*env)->GetArrayLength(env, jpublic_key) < kem->length_public_key) {
+        return -1;
+    }
+
+    jbyte *public_key = (*env)->GetByteArrayElements(env, jpublic_key, 0);
+    jbyte *ciphertext = (*env)->GetByteArrayElements(env, jciphertext, 0);
+    jbyte *shared_secret = (*env)->GetByteArrayElements(env, jshared_secret, 0);
+
+    // Invoke liboqs encapsulate secret function
     OQS_STATUS rv_ = OQS_KEM_encaps(kem, (uint8_t*) ciphertext, (uint8_t*) shared_secret, (uint8_t*) public_key);
 
-    // Release C public_key
     (*env)->ReleaseByteArrayElements(env, jpublic_key, public_key, JNI_ABORT);
+    (*env)->ReleaseByteArrayElements(env, jciphertext, ciphertext, 0);
+    (*env)->ReleaseByteArrayElements(env, jshared_secret, shared_secret, 0);
+    return (rv_ == OQS_SUCCESS) ? 0 : -1;
+}
+
+/*
+ * Class:     org_openquantumsafe_KeyEncapsulation
+ * Method:    encap_secret_derand
+ * Signature: ([B[B[B[B)I
+ */
+JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_encap_1secret_1derand
+  (JNIEnv *env, jobject obj, jbyteArray jciphertext, jbyteArray jshared_secret,
+      jbyteArray jpublic_key, jbyteArray jseed)
+{
+    // Get pointer to KEM
+    OQS_KEM *kem = (OQS_KEM *) getHandle(env, obj, "native_kem_handle_");
+
+    // liboqs writes length_ciphertext and length_shared_secret bytes into the
+    // output buffers, and reads length_public_key bytes from the public key and
+    // length_encaps_seed bytes from the seed, so refuse buffers that are too short
+    if (kem == NULL ||
+        (size_t) (*env)->GetArrayLength(env, jciphertext) < kem->length_ciphertext ||
+        (size_t) (*env)->GetArrayLength(env, jshared_secret) < kem->length_shared_secret ||
+        (size_t) (*env)->GetArrayLength(env, jpublic_key) < kem->length_public_key ||
+        (size_t) (*env)->GetArrayLength(env, jseed) < kem->length_encaps_seed) {
+        return -1;
+    }
+
+    jbyte *public_key = (*env)->GetByteArrayElements(env, jpublic_key, 0);
+    jbyte *seed = (*env)->GetByteArrayElements(env, jseed, 0);
+    jbyte *ciphertext = (*env)->GetByteArrayElements(env, jciphertext, 0);
+    jbyte *shared_secret = (*env)->GetByteArrayElements(env, jshared_secret, 0);
+
+    // Invoke liboqs derandomized encapsulate secret function
+    OQS_STATUS rv_ = OQS_KEM_encaps_derand(kem, (uint8_t*) ciphertext, (uint8_t*) shared_secret,
+                                           (uint8_t*) public_key, (uint8_t*) seed);
+
+    (*env)->ReleaseByteArrayElements(env, jpublic_key, public_key, JNI_ABORT);
+    (*env)->ReleaseByteArrayElements(env, jseed, seed, JNI_ABORT);
     (*env)->ReleaseByteArrayElements(env, jciphertext, ciphertext, 0);
     (*env)->ReleaseByteArrayElements(env, jshared_secret, shared_secret, 0);
     return (rv_ == OQS_SUCCESS) ? 0 : -1;
@@ -193,11 +246,23 @@ JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_encap_1secret
 JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_decap_1secret
   (JNIEnv *env, jobject obj, jbyteArray jshared_secret, jbyteArray jciphertext, jbyteArray jsecret_key)
 {
+    OQS_KEM *kem = (OQS_KEM *) getHandle(env, obj, "native_kem_handle_");
+
+    // liboqs writes length_shared_secret bytes into the shared secret buffer,
+    // and reads length_ciphertext bytes from the ciphertext and
+    // length_secret_key bytes from the secret key, so refuse buffers that are
+    // too short
+    if (kem == NULL ||
+        (size_t) (*env)->GetArrayLength(env, jshared_secret) < kem->length_shared_secret ||
+        (size_t) (*env)->GetArrayLength(env, jciphertext) < kem->length_ciphertext ||
+        (size_t) (*env)->GetArrayLength(env, jsecret_key) < kem->length_secret_key) {
+        return -1;
+    }
+
     jbyte *shared_secret_native = (*env)->GetByteArrayElements(env, jshared_secret, 0);
     jbyte *ciphertext_native = (*env)->GetByteArrayElements(env, jciphertext, 0);
     jbyte *secret_key_native = (*env)->GetByteArrayElements(env, jsecret_key, 0);
 
-    OQS_KEM *kem = (OQS_KEM *) getHandle(env, obj, "native_kem_handle_");
     OQS_STATUS rv_ = OQS_KEM_decaps(kem, (uint8_t*) shared_secret_native, (uint8_t*) ciphertext_native, (uint8_t*) secret_key_native);
 
     // release memory
