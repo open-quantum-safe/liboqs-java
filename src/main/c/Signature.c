@@ -74,6 +74,14 @@ JNIEXPORT jobject JNICALL Java_org_openquantumsafe_Signature_get_1sig_1details
     jfieldID _is_euf_cma = (*env)->GetFieldID(env, cls, "is_euf_cma", "Z");
     (*env)->SetBooleanField(env, _nativeKED, _is_euf_cma, (jboolean) sig->euf_cma);
 
+    // boolean is_suf_cma;
+    jfieldID _is_suf_cma = (*env)->GetFieldID(env, cls, "is_suf_cma", "Z");
+    (*env)->SetBooleanField(env, _nativeKED, _is_suf_cma, (jboolean) sig->suf_cma);
+
+    // boolean sig_with_ctx_support;
+    jfieldID _sig_with_ctx_support = (*env)->GetFieldID(env, cls, "sig_with_ctx_support", "Z");
+    (*env)->SetBooleanField(env, _nativeKED, _sig_with_ctx_support, (jboolean) sig->sig_with_ctx_support);
+
     // long length_public_key;
     jfieldID _length_public_key = (*env)->GetFieldID(env, cls, "length_public_key", "J");
     (*env)->SetLongField(env, _nativeKED, _length_public_key, (jlong) sig->length_public_key);

@@ -38,7 +38,9 @@ This solution implements a Java wrapper for the C OQS library. It contains the f
 
 `KeyEncapsulation` and/or `Signature` must be instantiated with a string identifying one of mechanisms supported by liboqs; these can be enumerated using the `KEMs.get_enabled_KEMs()` and `Sigs.get_enabled_sigs()` methods.
 
-Support for alternative RNGs is provided via the `randombytes` functions.
+Signature algorithms that accept a context string (ML-DSA and SLH-DSA) report it through `Signature.supports_ctx_str()` or `Sigs.supports_ctx_str(alg_name)`.
+
+Support for alternative RNGs is provided via the `randombytes` functions. `Common.oqs_version()` returns the version of the liboqs library that liboqs-java is linked against.
 
 The examples in the [examples](./examples/) directory are self-explanatory and provide more details about the wrapper's API.
 
@@ -274,7 +276,9 @@ Signature Details:
   Name: ML-DSA-44
   Version: FIPS204
   Claimed NIST level: 2
-  Is IND-CCA: true
+  Is EUF-CMA: true
+  Is SUF-CMA: true
+  Supports context string: true
   Length public key (bytes): 1312
   Length secret key (bytes): 2560
   Maximum length signature (bytes): 2420

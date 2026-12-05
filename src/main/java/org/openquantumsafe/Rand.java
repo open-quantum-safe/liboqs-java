@@ -24,7 +24,7 @@ public class Rand {
     * \brief Wrapper for OQS_API OQS_STATUS OQS_randombytes_switch_algorithm(
     *                                                           const char *);
     *
-    * \param alg_name Algorithm name ["system", "NIST-KAT", "OpenSSL"]
+    * \param alg_name Algorithm name ["system", "OpenSSL"]
     */
     private static native int randombytes_switch_algorithm_native(
                                                             String alg_name);
