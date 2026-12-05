@@ -128,6 +128,7 @@ Votes are to be executed by way of open GitHub discussions. No quorum is needed 
 ## Interim Caretaker
 
 @dstebila
+@jimouris
 
 ### Maintainers
 
