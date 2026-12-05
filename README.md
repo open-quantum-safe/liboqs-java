@@ -40,6 +40,8 @@ This solution implements a Java wrapper for the C OQS library. It contains the f
 
 For ML-KEM, `KeyEncapsulation` also supports derandomized key generation and encapsulation, which take a seed in place of fresh randomness: `generate_keypair(seed)` and `encap_secret(public_key, seed)`, with seed lengths given by `get_keypair_seed_length()` and `get_encaps_seed_length()`. Signature algorithms that accept a context string (ML-DSA and SLH-DSA) report it through `Signature.supports_ctx_str()` or `Sigs.supports_ctx_str(alg_name)`.
 
+**`StatefulSignature`** and **`StatefulSigs`** provide verification of stateful hash-based signatures (XMSS, XMSS^MT and LMS/HSS); see [Stateful signatures](#stateful-signatures) below.
+
 Support for alternative RNGs is provided via the `randombytes` functions. `Common.oqs_version()` returns the version of the liboqs library that liboqs-java is linked against.
 
 The examples in the [examples](./examples/) directory are self-explanatory and provide more details about the wrapper's API.
@@ -179,6 +181,19 @@ The default profile for building is `linux`, so when building on Linux the `-P <
 You may also omit the `-Dliboqs.include.dir` and `-Dliboqs.lib.dir` options in case you installed liboqs in `/usr/local` (true if you ran `sudo cmake --install build` after building liboqs).
 
 Both the above commands will create a `target` directory with the build files, as well as a `src/main/resources` directory that will contain the `liboqs-jni.so` native library. Finally, a `liboqs-java.jar` will be created inside the `target` directory that will contain all the class files as well as the `liboqs-jni.so` native library.
+
+### Stateful signatures
+
+`liboqs` disables the stateful signature algorithms (XMSS, XMSS^MT and LMS/HSS) by default. To verify stateful signatures with `liboqs-java`, build `liboqs` with them enabled, for example:
+```bash
+cmake -S . -B build -DOQS_ENABLE_SIG_STFL_XMSS=ON -DOQS_ENABLE_SIG_STFL_LMS=ON
+```
+`liboqs-java` wraps only stateful signature *verification*, through the `StatefulSignature` class:
+```java
+StatefulSignature verifier = new StatefulSignature("XMSS-SHA2_10_256");
+boolean is_valid = verifier.verify(message, signature, public_key);
+```
+Stateful key generation and signing are not wrapped: a stateful secret key must never sign twice from the same state, which requires careful management of the key's state outside `liboqs-java`. The tests for stateful signature verification are skipped if `liboqs` was built without these algorithms.
 
 ### Building and running the examples
 
