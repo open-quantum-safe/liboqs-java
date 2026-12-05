@@ -33,7 +33,7 @@ jobs:
           path: liboqs
           ref: main
       - name: Build liboqs
-        run: mkdir build && cd build && cmake .. -G"Ninja" -DOQS_BUILD_ONLY_LIB=ON && ninja install
+        run: mkdir build && cd build && cmake .. -G"Ninja" -DOQS_BUILD_ONLY_LIB=ON -DOQS_ENABLE_SIG_STFL_XMSS=ON -DOQS_ENABLE_SIG_STFL_LMS=ON && ninja install
         working-directory: liboqs
       - name: Resolve all maven project dependencies
         run: mvn dependency:go-offline
@@ -68,7 +68,7 @@ jobs:
           export LDFLAGS="-L$(brew --prefix openssl@3)/lib"
           echo "LDFLAGS=$LDFLAGS"
       - name: Build liboqs
-        run: mkdir build && cd build && cmake .. -G"Ninja" -DOQS_BUILD_ONLY_LIB=ON && sudo ninja install
+        run: mkdir build && cd build && cmake .. -G"Ninja" -DOQS_BUILD_ONLY_LIB=ON -DOQS_ENABLE_SIG_STFL_XMSS=ON -DOQS_ENABLE_SIG_STFL_LMS=ON && sudo ninja install
         working-directory: liboqs
       - name: Resolve all maven project dependencies
         run: mvn dependency:go-offline
@@ -120,7 +120,7 @@ jobs:
           cd liboqs
           mkdir build
           cd build
-          cmake .. -G "Ninja" -DOQS_BUILD_ONLY_LIB=ON -DBUILD_SHARED_LIBS=OFF
+          cmake .. -G "Ninja" -DOQS_BUILD_ONLY_LIB=ON -DBUILD_SHARED_LIBS=OFF -DOQS_ENABLE_SIG_STFL_XMSS=ON -DOQS_ENABLE_SIG_STFL_LMS=ON
           ninja
 
       - name: Resolve Maven dependencies
