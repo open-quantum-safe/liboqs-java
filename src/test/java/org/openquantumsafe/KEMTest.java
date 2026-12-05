@@ -8,7 +8,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,12 +85,15 @@ public class KEMTest {
         byte[] client_public_key = client.generate_keypair();
         byte[] ciphertext = client.encap_secret(client_public_key).getLeft();
         byte[] seed = Rand.randombytes(client.get_keypair_seed_length());
+        byte[] encaps_seed = Rand.randombytes(client.get_encaps_seed_length());
 
         client.dispose_KEM();
 
         assertDisposed(() -> client.generate_keypair());
         assertDisposed(() -> client.generate_keypair(seed));
         assertDisposed(() -> client.encap_secret(client_public_key));
+        assertDisposed(() -> client.encap_secret(client_public_key, encaps_seed));
+        assertDisposed(() -> client.get_encaps_seed_length());
         assertDisposed(() -> client.decap_secret(ciphertext));
         assertDisposed(() -> client.get_keypair_seed_length());
         assertDisposed(() -> client.export_public_key());
@@ -240,6 +247,162 @@ public class KEMTest {
                                     new byte[pk_len], new byte[sk_len], new byte[seed_len - 1]));
         Assertions.assertEquals(0, (int) generate_keypair_derand.invoke(kem,
                                     new byte[pk_len], new byte[sk_len], new byte[seed_len]));
+    }
+
+    /**
+     * Test KEMs with derandomized encapsulation: the same seed gives the same
+     * ciphertext and shared secret, a different seed gives a different
+     * ciphertext, and the shared secret decapsulates correctly
+     */
+    @ParameterizedTest(name = "Testing {arguments}")
+    @MethodSource("getDerandSupportedKEMsAsStream")
+    public void testKEMsWithDerandEncaps(String kem_name) {
+        KeyEncapsulation client = new KeyEncapsulation(kem_name);
+        KeyEncapsulation server = new KeyEncapsulation(kem_name);
+        byte[] client_public_key = client.generate_keypair();
+        byte[] seed = Rand.randombytes(server.get_encaps_seed_length());
+
+        Pair<byte[], byte[]> first = server.encap_secret(client_public_key, seed);
+        Pair<byte[], byte[]> second = server.encap_secret(client_public_key, seed);
+        assertArrayEquals(first.getLeft(), second.getLeft(), kem_name);
+        assertArrayEquals(first.getRight(), second.getRight(), kem_name);
+
+        byte[] other_seed = seed.clone();
+        other_seed[0] ^= 1;
+        Pair<byte[], byte[]> other = server.encap_secret(client_public_key, other_seed);
+        assertFalse(Arrays.equals(first.getLeft(), other.getLeft()), kem_name);
+
+        assertArrayEquals(first.getRight(), client.decap_secret(first.getLeft()), kem_name);
+    }
+
+    /**
+     * Test the encapsulation seed length reported for ML-KEM
+     */
+    @Test
+    public void testEncapsSeedLength() {
+        Assertions.assertEquals(32, new KeyEncapsulation("ML-KEM-512").get_encaps_seed_length());
+    }
+
+    /**
+     * Test that derandomized encapsulation rejects a seed of the wrong length
+     */
+    @ParameterizedTest(name = "Testing seed length {arguments}")
+    @ValueSource(ints = {0, 31, 33})
+    public void testEncapsDerandWrongSeedLengthExpectedException(int seed_len) {
+        KeyEncapsulation kem = new KeyEncapsulation("ML-KEM-512");
+        byte[] public_key = kem.generate_keypair();
+
+        RuntimeException e = Assertions.assertThrows(RuntimeException.class,
+                                () -> kem.encap_secret(public_key, new byte[seed_len]));
+        Assertions.assertEquals("Incorrect seed length", e.getMessage());
+    }
+
+    /**
+     * Test that derandomized encapsulation fails for a KEM that does not
+     * support it, which reports an encapsulation seed length of 0
+     */
+    @Test
+    public void testEncapsDerandUnsupportedExpectedException() {
+        String kem_name = enabled_kems.stream()
+                            .filter(name -> new KeyEncapsulation(name).get_encaps_seed_length() == 0)
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("No enabled KEM without derandomized encapsulation"));
+        KeyEncapsulation kem = new KeyEncapsulation(kem_name);
+        byte[] public_key = kem.generate_keypair();
+
+        RuntimeException e = Assertions.assertThrows(RuntimeException.class,
+                                () -> kem.encap_secret(public_key, new byte[0]));
+        Assertions.assertEquals("Cannot encapsulate secret", e.getMessage(), kem_name);
+    }
+
+    /**
+     * Test that print_details() reports the encapsulation seed length
+     */
+    @Test
+    public void testPrintDetailsReportsEncapsSeedLength() {
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured));
+        try {
+            new KeyEncapsulation("ML-KEM-512").print_details();
+        } finally {
+            System.setOut(original);
+        }
+        assertTrue(captured.toString().contains("Length encaps seed (bytes): 32"), captured.toString());
+    }
+
+    /**
+     * Test that native derandomized encapsulation refuses output buffers too
+     * short to hold the ciphertext and shared secret, and a public key or seed
+     * too short to read from
+     */
+    @Test
+    public void testNativeEncapSecretDerandRejectsShortBuffers() throws Exception {
+        KeyEncapsulation kem = new KeyEncapsulation("ML-KEM-512");
+        byte[] pk = kem.generate_keypair();
+        int ct_len = kem.encap_secret(pk).getLeft().length;
+        int ss_len = kem.encap_secret(pk).getRight().length;
+        int seed_len = (int) kem.get_encaps_seed_length();
+        Method encap_secret_derand = KeyEncapsulation.class.getDeclaredMethod(
+                                    "encap_secret_derand", byte[].class, byte[].class, byte[].class, byte[].class);
+        encap_secret_derand.setAccessible(true);
+
+        Assertions.assertEquals(-1, (int) encap_secret_derand.invoke(kem,
+                                    new byte[ct_len - 1], new byte[ss_len], pk, new byte[seed_len]));
+        Assertions.assertEquals(-1, (int) encap_secret_derand.invoke(kem,
+                                    new byte[ct_len], new byte[ss_len - 1], pk, new byte[seed_len]));
+        Assertions.assertEquals(-1, (int) encap_secret_derand.invoke(kem,
+                                    new byte[ct_len], new byte[ss_len], Arrays.copyOf(pk, pk.length - 1), new byte[seed_len]));
+        Assertions.assertEquals(-1, (int) encap_secret_derand.invoke(kem,
+                                    new byte[ct_len], new byte[ss_len], pk, new byte[seed_len - 1]));
+        Assertions.assertEquals(0, (int) encap_secret_derand.invoke(kem,
+                                    new byte[ct_len], new byte[ss_len], pk, new byte[seed_len]));
+    }
+
+    /**
+     * Test that native encapsulation refuses output buffers too short to hold
+     * the ciphertext and shared secret, and a public key too short to read from
+     */
+    @Test
+    public void testNativeEncapSecretRejectsShortBuffers() throws Exception {
+        KeyEncapsulation kem = new KeyEncapsulation("ML-KEM-512");
+        byte[] pk = kem.generate_keypair();
+        int ct_len = kem.encap_secret(pk).getLeft().length;
+        int ss_len = kem.encap_secret(pk).getRight().length;
+        Method encap_secret = KeyEncapsulation.class.getDeclaredMethod(
+                                    "encap_secret", byte[].class, byte[].class, byte[].class);
+        encap_secret.setAccessible(true);
+
+        Assertions.assertEquals(-1, (int) encap_secret.invoke(kem, new byte[ct_len - 1], new byte[ss_len], pk));
+        Assertions.assertEquals(-1, (int) encap_secret.invoke(kem, new byte[ct_len], new byte[ss_len - 1], pk));
+        Assertions.assertEquals(-1, (int) encap_secret.invoke(kem,
+                                    new byte[ct_len], new byte[ss_len], Arrays.copyOf(pk, pk.length - 1)));
+        Assertions.assertEquals(0, (int) encap_secret.invoke(kem, new byte[ct_len], new byte[ss_len], pk));
+    }
+
+    /**
+     * Test that native decapsulation refuses a shared secret buffer too short
+     * to hold the shared secret, and a ciphertext or secret key too short to
+     * read from
+     */
+    @Test
+    public void testNativeDecapSecretRejectsShortBuffers() throws Exception {
+        KeyEncapsulation kem = new KeyEncapsulation("ML-KEM-512");
+        byte[] pk = kem.generate_keypair();
+        byte[] sk = kem.export_secret_key();
+        Pair<byte[], byte[]> pair = kem.encap_secret(pk);
+        byte[] ct = pair.getLeft();
+        int ss_len = pair.getRight().length;
+        Method decap_secret = KeyEncapsulation.class.getDeclaredMethod(
+                                    "decap_secret", byte[].class, byte[].class, byte[].class);
+        decap_secret.setAccessible(true);
+
+        Assertions.assertEquals(-1, (int) decap_secret.invoke(kem, new byte[ss_len - 1], ct, sk));
+        Assertions.assertEquals(-1, (int) decap_secret.invoke(kem,
+                                    new byte[ss_len], Arrays.copyOf(ct, ct.length - 1), sk));
+        Assertions.assertEquals(-1, (int) decap_secret.invoke(kem,
+                                    new byte[ss_len], ct, Arrays.copyOf(sk, sk.length - 1)));
+        Assertions.assertEquals(0, (int) decap_secret.invoke(kem, new byte[ss_len], ct, sk));
     }
 
     /**
