@@ -157,6 +157,7 @@
                         <source>
                             <directory>${basedir}/src/main/c</directory>
                             <fileNames>
+                                <fileName>Common.c</fileName>
                                 <fileName>handle.c</fileName>
                                 <fileName>KEMs.c</fileName>
                                 <fileName>KeyEncapsulation.c</fileName>

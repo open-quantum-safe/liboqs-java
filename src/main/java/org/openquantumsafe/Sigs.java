@@ -51,6 +51,16 @@ public class Sigs {
      */
     public static native String get_sig_name(long alg_id);
 
+    /**
+     * \brief Wrapper for OQS_API bool OQS_SIG_supports_ctx_str(const char *alg_name);
+     * Checks whether the signature algorithm alg_name supports signing with a
+     * context string
+     * \param alg_name Cryptographic algorithm name
+     * \return True if the signature algorithm is enabled and supports context
+     * strings, false otherwise
+     */
+    public static native boolean supports_ctx_str(String alg_name);
+
 
     /**
      * \brief ArrayList of supported signature algorithms

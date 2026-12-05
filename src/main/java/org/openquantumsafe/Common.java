@@ -11,6 +11,28 @@ public class Common {
 
     private static final String OS = System.getProperty("os.name").toLowerCase();
 
+    /**
+     * Whether loadNativeLibrary() has already loaded and initialized liboqs.
+     */
+    private static boolean native_library_loaded = false;
+
+    static {
+        loadNativeLibrary();
+    }
+
+    /**
+     * \brief Wrapper for OQS_API void OQS_init(void);
+     * Initializes liboqs: detects CPU extensions and prefetches OpenSSL
+     * objects. Called once, when the native library is loaded.
+     */
+    private static native void oqs_init();
+
+    /**
+     * \brief Wrapper for OQS_API const char *OQS_version(void);
+     * \return Version string of the liboqs library liboqs-java is linked with
+     */
+    public static native String oqs_version();
+
     public static void wipe(byte[] array) {
         Arrays.fill(array, (byte) 0);
     }
@@ -27,7 +49,10 @@ public class Common {
         return OS.contains("nux");
     }
 
-    public static void loadNativeLibrary() {
+    public static synchronized void loadNativeLibrary() {
+        if (native_library_loaded) {
+            return;
+        }
         // If the library is in the java library path, load it directly. (e.g., -Djava.library.path=src/main/resources)
         try {
             System.loadLibrary("oqs-jni");
@@ -55,6 +80,8 @@ public class Common {
                 ioException.printStackTrace();
             }
         }
+        oqs_init();
+        native_library_loaded = true;
     }
 
     public static <E, T extends Iterable<E>> void print_list(T list) {

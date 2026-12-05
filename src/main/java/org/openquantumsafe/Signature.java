@@ -16,6 +16,8 @@ public class Signature {
         String alg_version;
         byte claimed_nist_level;
         boolean is_euf_cma;
+        boolean is_suf_cma;
+        boolean sig_with_ctx_support;
         long length_public_key;
         long length_secret_key;
         long max_length_signature;
@@ -28,7 +30,9 @@ public class Signature {
                 "\n  Name: " + this.method_name +
                 "\n  Version: " + this.alg_version +
                 "\n  Claimed NIST level: " + this.claimed_nist_level +
-                "\n  Is IND-CCA: " + this.is_euf_cma +
+                "\n  Is EUF-CMA: " + this.is_euf_cma +
+                "\n  Is SUF-CMA: " + this.is_suf_cma +
+                "\n  Supports context string: " + this.sig_with_ctx_support +
                 "\n  Length public key (bytes): " + this.length_public_key +
                 "\n  Length secret key (bytes): " + this.length_secret_key +
                 "\n  Maximum length signature (bytes): " + this.max_length_signature
@@ -231,6 +235,33 @@ public class Signature {
         int rv_ = generate_keypair(this.public_key_, this.secret_key_);
         if (rv_ != 0) throw new RuntimeException("Cannot generate keypair");
         return this.public_key_;
+    }
+
+    /**
+     * \brief Return whether the algorithm is existentially unforgeable under
+     * chosen message attack (EUF-CMA)
+     */
+    public boolean is_euf_cma() {
+        check_not_disposed();
+        return alg_details_.is_euf_cma;
+    }
+
+    /**
+     * \brief Return whether the algorithm is strongly unforgeable under chosen
+     * message attack (SUF-CMA)
+     */
+    public boolean is_suf_cma() {
+        check_not_disposed();
+        return alg_details_.is_suf_cma;
+    }
+
+    /**
+     * \brief Return whether the algorithm supports signing with a context
+     * string, see sign(byte[], byte[]) and verify(byte[], byte[], byte[], byte[])
+     */
+    public boolean supports_ctx_str() {
+        check_not_disposed();
+        return alg_details_.sig_with_ctx_support;
     }
 
     /**
