@@ -142,6 +142,24 @@ public class StatefulSignature {
     }
 
     /**
+     * \brief Return whether the algorithm is existentially unforgeable under
+     * chosen message attack (EUF-CMA)
+     */
+    public boolean is_euf_cma() {
+        check_not_disposed();
+        return alg_details_.is_euf_cma;
+    }
+
+    /**
+     * \brief Return whether the algorithm is strongly unforgeable under chosen
+     * message attack (SUF-CMA)
+     */
+    public boolean is_suf_cma() {
+        check_not_disposed();
+        return alg_details_.is_suf_cma;
+    }
+
+    /**
      * \brief Invoke native verify method
      * \param message
      * \param signature
