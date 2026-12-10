@@ -12,9 +12,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class SigTest {
@@ -108,6 +110,60 @@ public class SigTest {
     }
 
     /**
+     * Test which algorithms report context string support
+     */
+    @Test
+    public void testSupportsCtxStr() {
+        assertTrue(Sigs.supports_ctx_str("ML-DSA-44"));
+        assertFalse(Sigs.supports_ctx_str("Falcon-512"));
+        assertFalse(Sigs.supports_ctx_str("MechanismNotSupported"));
+        assertFalse(Sigs.supports_ctx_str(null));
+    }
+
+    /**
+     * Test the security properties and context string support reported by a
+     * Signature instance
+     */
+    @Test
+    public void testSignatureProperties() {
+        Signature ml_dsa = new Signature("ML-DSA-44");
+        assertTrue(ml_dsa.is_euf_cma());
+        assertTrue(ml_dsa.is_suf_cma());
+        assertTrue(ml_dsa.supports_ctx_str());
+
+        Signature falcon = new Signature("Falcon-512");
+        assertTrue(falcon.is_euf_cma());
+        assertFalse(falcon.is_suf_cma());
+        assertFalse(falcon.supports_ctx_str());
+    }
+
+    /**
+     * Test that print_details() labels the signature properties correctly
+     */
+    @Test
+    public void testPrintDetailsReportsSignatureProperties() {
+        String details = captureStdout(() -> new Signature("Falcon-512").print_details());
+        assertTrue(details.contains("Is EUF-CMA: true"), details);
+        assertTrue(details.contains("Is SUF-CMA: false"), details);
+        assertTrue(details.contains("Supports context string: false"), details);
+        assertFalse(details.contains("IND-CCA"), details);
+    }
+
+    /**
+     * Test that signing with a context string fails for an algorithm that does
+     * not support context strings
+     */
+    @Test
+    public void testContextUnsupportedExpectedException() {
+        Signature signer = new Signature("Falcon-512");
+        signer.generate_keypair();
+
+        RuntimeException e = Assertions.assertThrows(RuntimeException.class,
+                                () -> signer.sign(message, "01234567890".getBytes()));
+        Assertions.assertEquals("Cannot sign message", e.getMessage());
+    }
+
+    /**
      * Test Sigs with context.
      */
     @ParameterizedTest(name = "Testing {arguments}")
@@ -121,15 +177,17 @@ public class SigTest {
         // Create signer and verifier
         Signature signer = new Signature(sig_name);
         Signature verifier = new Signature(sig_name);
-        
+
          // Generate signer key pair
         byte[] signer_public_key = signer.generate_keypair();
 
+        byte[] to_sign = sig_name.endsWith("-extmu") ? mu : message;
+
         // Sign the message
-        byte[] signature = signer.sign(message, context);
+        byte[] signature = signer.sign(to_sign, context);
 
         // Verify the signature
-        boolean is_valid = verifier.verify(message, signature, context, signer_public_key);
+        boolean is_valid = verifier.verify(to_sign, signature, context, signer_public_key);
         assertTrue(is_valid, sig_name);
         
         // If successful print Sig name, otherwise an exception will be thrown
@@ -152,19 +210,21 @@ public class SigTest {
         // Generate signer key pair
         byte[] signer_public_key = signer.generate_keypair();
 
+        byte[] to_sign = sig_name.endsWith("-extmu") ? mu : message;
+
         // A null context signature verifies as a signature without context
-        byte[] signature = signer.sign(message, null);
-        assertTrue(verifier.verify(message, signature, signer_public_key), sig_name);
-        assertTrue(verifier.verify(message, signature, null, signer_public_key), sig_name);
+        byte[] signature = signer.sign(to_sign, null);
+        assertTrue(verifier.verify(to_sign, signature, signer_public_key), sig_name);
+        assertTrue(verifier.verify(to_sign, signature, null, signer_public_key), sig_name);
 
         // A signature with a context does not verify under a null context
-        byte[] context_signature = signer.sign(message, context);
-        assertFalse(verifier.verify(message, context_signature, null, signer_public_key), sig_name);
+        byte[] context_signature = signer.sign(to_sign, context);
+        assertFalse(verifier.verify(to_sign, context_signature, null, signer_public_key), sig_name);
     }
 
     /**
-     * Test that a failed signing operation is reported as such. ML-DSA limits
-     * the context to 255 bytes.
+     * Test that a failed signing operation is reported as such. ML-DSA and
+     * SLH-DSA limit the context to 255 bytes.
      */
     @ParameterizedTest(name = "Testing {arguments}")
     @MethodSource("getContextSupportedAlgsAsStream")
@@ -172,8 +232,10 @@ public class SigTest {
         Signature signer = new Signature(sig_name);
         signer.generate_keypair();
 
+        byte[] to_sign = sig_name.endsWith("-extmu") ? mu : message;
+
         RuntimeException e = Assertions.assertThrows(RuntimeException.class,
-                                () -> signer.sign(message, new byte[256]));
+                                () -> signer.sign(to_sign, new byte[256]));
         Assertions.assertEquals("Cannot sign message", e.getMessage());
     }
 
@@ -246,11 +308,28 @@ public class SigTest {
     }
 
     /**
-     * Method to convert the list of ML-DSA Sigs to a stream for input to testAllSigs
+     * Method to convert the list of enabled Sigs that support context strings
+     * to a stream for input to the context tests
      */
     private static Stream<String> getContextSupportedAlgsAsStream() {
-    	return Arrays.asList(
-                "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"
-            ).parallelStream();
+        return Sigs.get_enabled_sigs().stream()
+                .filter(Sigs::supports_ctx_str)
+                .collect(Collectors.toList())
+                .parallelStream();
+    }
+
+    /**
+     * Run an action and return what it printed to standard output
+     */
+    private static String captureStdout(Runnable action) {
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(captured));
+        try {
+            action.run();
+        } finally {
+            System.setOut(original);
+        }
+        return captured.toString();
     }
 }

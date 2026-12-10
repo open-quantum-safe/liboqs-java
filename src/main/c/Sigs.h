@@ -31,6 +31,14 @@ JNIEXPORT jboolean JNICALL Java_org_openquantumsafe_Sigs_is_1sig_1enabled
 JNIEXPORT jstring JNICALL Java_org_openquantumsafe_Sigs_get_1sig_1name
   (JNIEnv *, jclass, jlong);
 
+/*
+ * Class:     org_openquantumsafe_Sigs
+ * Method:    supports_ctx_str
+ * Signature: (Ljava/lang/String;)Z
+ */
+JNIEXPORT jboolean JNICALL Java_org_openquantumsafe_Sigs_supports_1ctx_1str
+  (JNIEnv *, jclass, jstring);
+
 #ifdef __cplusplus
 }
 #endif

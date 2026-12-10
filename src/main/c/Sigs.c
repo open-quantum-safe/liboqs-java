@@ -38,3 +38,18 @@ JNIEXPORT jstring JNICALL Java_org_openquantumsafe_Sigs_get_1sig_1name
     const char *str_native = OQS_SIG_alg_identifier((size_t) alg_id);
     return (*env)->NewStringUTF(env, str_native);
 }
+
+/*
+ * Class:     org_openquantumsafe_Sigs
+ * Method:    supports_ctx_str
+ * Signature: (Ljava/lang/String;)Z
+ */
+JNIEXPORT jboolean JNICALL Java_org_openquantumsafe_Sigs_supports_1ctx_1str
+  (JNIEnv *env, jclass cls, jstring jstr)
+{
+    if (jstr == NULL) return JNI_FALSE;
+    const char *str_native = (*env)->GetStringUTFChars(env, jstr, 0);
+    bool supported = OQS_SIG_supports_ctx_str(str_native);
+    (*env)->ReleaseStringUTFChars(env, jstr, str_native);
+    return (supported) ? JNI_TRUE : JNI_FALSE;
+}
