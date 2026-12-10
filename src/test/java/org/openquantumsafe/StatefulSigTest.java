@@ -109,6 +109,20 @@ public class StatefulSigTest {
     }
 
     /**
+     * Test that XMSS and LMS report EUF-CMA but not SUF-CMA security, as
+     * liboqs classifies them
+     */
+    @ParameterizedTest(name = "Testing {arguments}")
+    @MethodSource("getKatAlgsAsStream")
+    public void testSignatureProperties(String alg_name) {
+        assumeEnabled(alg_name);
+        StatefulSignature verifier = new StatefulSignature(alg_name);
+
+        assertTrue(verifier.is_euf_cma(), alg_name);
+        assertFalse(verifier.is_suf_cma(), alg_name);
+    }
+
+    /**
      * Test that a known-answer test signature does not verify for a modified
      * message
      */
@@ -154,7 +168,7 @@ public class StatefulSigTest {
 
     /**
      * Test that every enabled stateful signature algorithm reports its key and
-     * signature lengths and rejects an all-zero signature
+     * signature lengths and EUF-CMA security, and rejects an all-zero signature
      */
     @Test
     public void testAllStatefulSigsRejectZeroSignature() {
@@ -166,6 +180,7 @@ public class StatefulSigTest {
             int sig_len = (int) verifier.get_signature_length();
             assertTrue(pk_len > 0, alg_name);
             assertTrue(sig_len > 0, alg_name);
+            assertTrue(verifier.is_euf_cma(), alg_name);
 
             assertFalse(verifier.verify("message".getBytes(), new byte[sig_len], new byte[pk_len]), alg_name);
         }
@@ -274,6 +289,8 @@ public class StatefulSigTest {
         assertDisposed(() -> verifier.verify(kat.message, kat.signature, kat.public_key));
         assertDisposed(() -> verifier.get_public_key_length());
         assertDisposed(() -> verifier.get_signature_length());
+        assertDisposed(() -> verifier.is_euf_cma());
+        assertDisposed(() -> verifier.is_suf_cma());
         assertDisposed(() -> verifier.print_signature());
         assertDisposed(() -> verifier.print_details());
     }
