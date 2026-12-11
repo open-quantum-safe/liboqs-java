@@ -21,6 +21,7 @@ public class KeyEncapsulation {
         long length_ciphertext;
         long length_shared_secret;
         long length_keypair_seed;
+        long length_encaps_seed;
 
         /**
          * \brief Print KEM algorithm details
@@ -36,7 +37,9 @@ public class KeyEncapsulation {
                 "\n  Length ciphertext (bytes): " + this.length_ciphertext +
                 "\n  Length shared secret (bytes): " + this.length_shared_secret +
                 "\n  Length keypair seed (bytes): "
-                + ((this.length_keypair_seed > 0) ? this.length_keypair_seed : "N/A")
+                + ((this.length_keypair_seed > 0) ? this.length_keypair_seed : "N/A") +
+                "\n  Length encaps seed (bytes): "
+                + ((this.length_encaps_seed > 0) ? this.length_encaps_seed : "N/A")
             );
         }
 
@@ -143,6 +146,21 @@ public class KeyEncapsulation {
                                     byte[] public_key);
 
     /**
+     * \brief Wrapper for OQS_API OQS_STATUS OQS_KEM_encaps_derand(const OQS_KEM *kem,
+     *                                               uint8_t *ciphertext,
+     *                                               uint8_t *shared_secret,
+     *                                               const uint8_t *public_key,
+     *                                               const uint8_t *seed);
+     * \param ciphertext
+     * \param shared secret
+     * \param Public key
+     * \param Seed
+     * \return Status
+     */
+    private native int encap_secret_derand(byte[] ciphertext, byte[] shared_secret,
+                                           byte[] public_key, byte[] seed);
+
+    /**
      * \brief Wrapper for OQS_API OQS_STATUS OQS_KEM_decaps(const OQS_KEM *kem,
      *                                          uint8_t *shared_secret,
      *                                          const unsigned char *ciphertext,
@@ -222,6 +240,15 @@ public class KeyEncapsulation {
     }
 
     /**
+     * \brief Return the length of the seed for derandomized encapsulation,
+     * or 0 if the algorithm does not support it
+     */
+    public long get_encaps_seed_length() {
+        check_not_disposed();
+        return alg_details_.length_encaps_seed;
+    }
+
+    /**
      * \brief Return public key
      */
     public byte[] export_public_key() {
@@ -257,6 +284,33 @@ public class KeyEncapsulation {
         Pair<byte[], byte[]> pair = new Pair<>(ciphertext, shared_secret);
         if (rv_ != 0) throw new RuntimeException("Cannot encapsulate secret");
         return pair;
+    }
+
+    /**
+     * \brief Invoke native encap_secret_derand method: encapsulate a secret
+     * deterministically, using the given seed in place of fresh randomness.
+     * The seed must be get_encaps_seed_length() bytes long and must be kept
+     * secret: anyone who knows it can recompute the shared secret.
+     * \param Public key
+     * \param Seed
+     * \return Pair <ciphertext, shared secret>
+     */
+    public Pair<byte[], byte[]> encap_secret(byte[] public_key, byte[] seed)
+                                                    throws RuntimeException {
+        check_not_disposed();
+        if (public_key.length != alg_details_.length_public_key) {
+            throw new RuntimeException("Incorrect public key length");
+        }
+        if (seed.length != alg_details_.length_encaps_seed) {
+            throw new RuntimeException("Incorrect seed length");
+        }
+
+        byte[] ciphertext = new byte[(int) alg_details_.length_ciphertext];
+        byte[] shared_secret = new byte[(int) alg_details_.length_shared_secret];
+
+        int rv_= encap_secret_derand(ciphertext, shared_secret, public_key, seed);
+        if (rv_ != 0) throw new RuntimeException("Cannot encapsulate secret");
+        return new Pair<>(ciphertext, shared_secret);
     }
 
     /**

@@ -42,11 +42,27 @@ JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_generate_1keypa
 
 /*
  * Class:     org_openquantumsafe_KeyEncapsulation
+ * Method:    generate_keypair_derand
+ * Signature: ([B[B[B)I
+ */
+JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_generate_1keypair_1derand
+  (JNIEnv *, jobject, jbyteArray, jbyteArray, jbyteArray);
+
+/*
+ * Class:     org_openquantumsafe_KeyEncapsulation
  * Method:    encap_secret
  * Signature: ([B[B[B)I
  */
 JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_encap_1secret
   (JNIEnv *, jobject, jbyteArray, jbyteArray, jbyteArray);
+
+/*
+ * Class:     org_openquantumsafe_KeyEncapsulation
+ * Method:    encap_secret_derand
+ * Signature: ([B[B[B[B)I
+ */
+JNIEXPORT jint JNICALL Java_org_openquantumsafe_KeyEncapsulation_encap_1secret_1derand
+  (JNIEnv *, jobject, jbyteArray, jbyteArray, jbyteArray, jbyteArray);
 
 /*
  * Class:     org_openquantumsafe_KeyEncapsulation
