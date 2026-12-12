@@ -62,7 +62,7 @@ We acknowledge that some parties may want to begin deploying post-quantum crypto
 ## Building
 Builds are tested in GitHub Actions on Linux (Ubuntu), macOS ([macos-latest runner](https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners#standard-github-hosted-runners-for-public-repositories)) and Windows (MinGW-w64 GCC with Java 8).
 
-`liboqs-java` 0.4.0 requires `liboqs` 0.17.0 or later. The `master` branch of `liboqs-java` is tested against the `main` branch of `liboqs`.
+`liboqs-java` 0.4.0 requires `liboqs` 0.17.0 or later. The `main` branch of `liboqs-java` is tested against the `main` branch of `liboqs`.
 
 ### Pre-requisites
 To build the Java OQS wrapper you need a Java Development Kit (JDK), such as [OpenJDK](https://openjdk.java.net/) >= 8 and [Apache Maven](https://maven.apache.org/).
@@ -70,7 +70,7 @@ To build the Java OQS wrapper you need a Java Development Kit (JDK), such as [Op
 To build `liboqs-java` first download or clone this java wrapper into a `liboqs-java` folder, e.g.,
 
 ```
-git clone -b master https://github.com/open-quantum-safe/liboqs-java.git
+git clone https://github.com/open-quantum-safe/liboqs-java.git
 ```
 
 ### Windows Build
